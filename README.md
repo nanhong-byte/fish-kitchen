@@ -5,3 +5,4 @@
 - 線上玩：https://nanhong-byte.github.io/fish-kitchen/
 - 滑鼠或觸控操作。`T` 熱感視覺、`F` 示範這一步、`N` 音樂、`M` 音效、`R` 重來
 - 用 Quest 瀏覽器打開網址，開始後可進入 MR
+- 配樂三首以 Suno 製作（`audio/`），音效由程式即時合成
