@@ -79,7 +79,7 @@ button:active{transform:scale(.93)}
   <div><h3>湯鍋<span id="tpot"></span></h3><div class="pips" id="ppot"></div></div>
 </div>
 <div id="keys" class="hud" hidden>
-  <button id="bXR" hidden>進入 MR</button><button id="bTherm" aria-pressed="false"><kbd>T</kbd>熱感視覺</button><button id="bAuto"><kbd>F</kbd>示範</button><button id="bMus" aria-pressed="true"><kbd>N</kbd>音樂</button><button id="bSnd" aria-pressed="true"><kbd>M</kbd>音效</button><button id="bReset"><kbd>R</kbd>重來</button>
+  <button id="bXR" hidden>進入 MR</button><button id="bTherm" aria-pressed="false"><kbd>T</kbd>熱感視覺</button><button id="bAuto"><kbd>F</kbd>示範</button><button id="bMus" aria-pressed="true"><kbd>N</kbd><span id="mt">音樂</span></button><button id="bSnd" aria-pressed="true"><kbd>M</kbd>音效</button><button id="bReset"><kbd>R</kbd>重來</button>
 </div>
 <div id="toast" class="hud" role="status"></div>
 <div id="combo" class="hud" aria-hidden="true"></div>
@@ -631,8 +631,8 @@ const sfx = {
 const setG = (g, v) => g && snd.ctx && g.setTargetAtTime(snd.on ? v : 0, snd.ctx.currentTime, .08);
 function buzz(k = .5, ms = 40) { try { for (const h of hands) h.src?.gamepad?.hapticActuators?.[0]?.pulse?.(k, ms); if (matchMedia('(pointer:coarse)').matches) navigator.vibrate?.(ms); } catch { } }
 
-/* 配樂：三首 Suno 曲，[檔案, 循環起點, 循環終點, 總長]（秒）；前奏只播一次，之後在整數小節間循環。載不到檔案時改用下面的即時編曲 */
-const TRACKS = window.GAME_TRACKS || { butcher: ['audio/butcher.mp3', 2.4773, 73.212, 74.412], cook: ['audio/cook.mp3', 18.0249, 58.6885, 59.8885], end: ['audio/end.mp3', 11.04, 46.9934, 48.1934] };
+/* 配樂：三首 Suno 曲，[檔案, 循環起點, 循環終點, 總長, 進場點, 曲名]（秒）；直接從主旋律進場，之後在整數小節間循環。載不到檔案時改用下面的即時編曲 */
+const TRACKS = window.GAME_TRACKS || { butcher: ['audio/butcher.mp3', 2.4773, 73.212, 74.412, 10.056, '01 肢解'], cook: ['audio/cook.mp3', 18.0249, 58.6885, 59.8885, 11.926, '02 烹飪'], end: ['audio/end.mp3', 11.04, 46.9934, 48.1934, 0, '03 上菜'] };
 const RAW = {}; { const get = async (u, n = 3) => { try { const r = await fetch(u); if (!r.ok) throw Error(r.status + ' ' + u); return await r.arrayBuffer(); } catch (e) { if (n < 2) throw e; await new Promise(k => setTimeout(k, 800)); return get(u, n - 1); } };
   let q = Promise.resolve(); for (const k in TRACKS) { RAW[k] = q.then(() => get(TRACKS[k][0])); q = RAW[k].catch(() => 0); } }   // 依序下載，第一首先到；失敗會重試
 const music = {
@@ -649,14 +649,14 @@ const music = {
   play(b, t, v, r = 1) { const s = this.c.createBufferSource(), g = this.c.createGain(); s.buffer = typeof b === 'string' ? this.B[b] : b; s.playbackRate.value = r; g.gain.value = v; s.connect(g).connect(this.g); s.start(t); },
   syn(m, t, dur, v, k) { const c = this.c, g = c.createGain(), f = c.createBiquadFilter(), F = N(m), o1 = c.createOscillator(), o2 = c.createOscillator(), vb = c.createOscillator(), vg = c.createGain(); const P = { flute: ['triangle', 'sine', 2, 2600, .05], fiddle: ['sawtooth', 'sawtooth', 1.003, 2100, .06], brass: ['sawtooth', 'sawtooth', .996, 1500, .035], cello: ['sawtooth', 'triangle', .5, 720, .07], drone: ['sawtooth', 'sawtooth', 1.006, 340, .5] }[k]; o1.type = P[0]; o2.type = P[1]; o1.frequency.value = F; o2.frequency.value = F * P[2]; f.type = 'lowpass'; f.Q.value = .8; f.frequency.setValueAtTime(P[3] * .6, t); f.frequency.linearRampToValueAtTime(P[3], t + P[4] * 1.6); f.frequency.linearRampToValueAtTime(P[3] * .6, t + dur); vb.frequency.value = 5.4; vg.gain.value = k === 'drone' ? 0 : F * .006; vb.connect(vg); vg.connect(o1.frequency); vg.connect(o2.frequency); const h = c.createGain(); h.gain.value = k === 'flute' ? .25 : .6; o1.connect(f); o2.connect(h).connect(f); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + P[4]); g.gain.setValueAtTime(v, t + Math.max(P[4], dur - .06)); g.gain.linearRampToValueAtTime(0, t + dur + .05); f.connect(g).connect(this.g); for (const o of [o1, o2, vb]) { o.start(t); o.stop(t + dur + .08); } },
   set(name, lv = 0) { this.lv = lv; if (!this.c || this.cur === name) return; this.cur = name; this.step = 0; this.next = this.c.currentTime + .08; this.file(name); this.vol(); },
-  vol() { if (!this.c) return; const t = this.c.currentTime, on = snd.mus && this.cur, fry = portions().some(o => o.state === 'pan'); this.g.gain.cancelScheduledValues(t); this.g.gain.setTargetAtTime(on && !this.src ? (fry ? .20 : .27) : .0001, t, .25); this.fg.gain.setTargetAtTime(on && this.src ? (fry ? .28 : .46) : 0, t, .4); },
+  vol() { if (!this.c) return; const t = this.c.currentTime, on = snd.mus && this.cur, fry = portions().some(o => o.state === 'pan'); this.g.gain.cancelScheduledValues(t); this.g.gain.setTargetAtTime(on && !this.src ? (fry ? .20 : .27) : .0001, t, .25); this.fg.gain.setTargetAtTime(on && this.src ? (fry ? .36 : .62) : 0, t, .4); },
   load(name) { return this.B['f_' + name] ??= RAW[name].then(a => this.c.decodeAudioData(a)); },
   async file(name) {
     const old = this.src; if (old) { const t = this.c.currentTime; old.g.gain.setTargetAtTime(0, t, .35); old.s.stop(t + 2); this.src = null; } if (!TRACKS[name]) return;
     this.wait = name;       // 下載中保持安靜；只有真的載不到才改用即時編曲
     try {
       const b = await this.load(name); if (this.cur !== name) return; const T = TRACKS[name], c = this.c, s = c.createBufferSource(), g = c.createGain(), o = b.duration > T[3] + .02 ? .025 : 0;   // 有些瀏覽器不會去掉 mp3 開頭的空白
-      s.buffer = b; s.loop = true; s.loopStart = T[1] + o; s.loopEnd = T[2] + o; s.connect(g).connect(this.fg); s.start(c.currentTime + (old ? .35 : 0)); this.src = { s, g }; this.vol();
+      s.buffer = b; s.loop = true; s.loopStart = T[1] + o; s.loopEnd = T[2] + o; s.connect(g).connect(this.fg); s.start(c.currentTime + (old ? .35 : 0), T[4] + o); $('mt').textContent = '音樂 ' + T[5]; this.src = { s, g }; this.vol();
     } catch (e) { console.warn('音檔載入失敗，改用即時編曲', e); } finally { if (this.wait === name) this.wait = null; }
   },
   dip(d = .45, t = .5) { if (!this.c) return; const n = this.c.currentTime; this.duck.gain.cancelScheduledValues(n); this.duck.gain.setTargetAtTime(d, n, .02); this.duck.gain.setTargetAtTime(1, n + t, .25); },
@@ -1131,7 +1131,7 @@ renderer.setAnimationLoop((t) => {
   tickCam(dt); overlay(running ? STEPS[step] : null); post.render();
   if (raw < .5 && !document.hidden) { acc += raw; if (++fr === 50) { const ms = acc / 50 * 1000; if (ms > 27 && post.q > 0 && !post.lock) { post.q--; resize(); } acc = fr = 0; } }   // 跑不動就自動降畫質
 });
-const VER = '3'; if (/github\.io$/.test(location.hostname)) fetch('version.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : VER).then(v => { v = v.trim(); if (v !== VER && !location.search.includes('v=' + v) && !running) location.replace('?v=' + v); }).catch(() => 0);   // 瀏覽器留著舊版時自動換新
+const VER = '4'; if (/github\.io$/.test(location.hostname)) fetch('version.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : VER).then(v => { v = v.trim(); if (v !== VER && !location.search.includes('v=' + v) && !running) location.replace('?v=' + v); }).catch(() => 0);   // 瀏覽器留著舊版時自動換新
 { const v = t => $('ver').textContent = '第 ' + VER + ' 版，Suno 配樂' + t; v('載入中'); RAW.butcher.then(() => v('已就緒'), () => v('載入失敗，暫用內建配樂')); }
 addEventListener('pointerdown', () => { if (snd.ctx && snd.ctx.state !== 'running') snd.ctx.resume(); }, true);
 document.addEventListener('visibilitychange', () => { if (snd.ctx && !renderer.xr.isPresenting) document.hidden ? snd.ctx.suspend() : snd.ctx.resume(); });
