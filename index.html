@@ -1085,7 +1085,7 @@ function resize() {
   if (renderer.xr.isPresenting) return; const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, post.q > 1 ? 1.5 : post.q > 0 ? 1.15 : .8); renderer.setPixelRatio(pr); renderer.setSize(w, h, false); post.size(w * pr, h * pr); camera.aspect = w / h; steamM.uniforms.uH.value = sparkM.uniforms.uH.value = moteM.uniforms.uH.value = h * pr; const big = w > 700, end = running && step >= STEPS.length;
   camera.setViewOffset(w, h, !big ? 0 : end ? -w * .19 : running ? -w * .035 : -w * .20, big ? (running && !end ? -h * .045 : 0) : end ? h * .24 : running ? -h * .03 : h * .13, w, h); camera.updateProjectionMatrix();
 }
-addEventListener('resize', resize);
+addEventListener('resize', () => { resize(); if (!renderer.xr.isPresenting && !window.game?.manual) post.render(); });
 const cp = CAM.intro.p.clone(), ct = CAM.intro.t.clone(), still = matchMedia('(prefers-reduced-motion:reduce)').matches; let cs = 0;
 function tickCam(dt) {
   const c = cineT > 0 ? cineCam : !running ? CAM.intro : step >= STEPS.length ? CAM.end : CAM[STEPS[step]?.cam || 'cut'], cut = cs !== c && (cineT > 0 || cs?.cine), k = still || cut ? 1 : 1 - Math.exp(-dt * 2.8); c.cine = cineT > 0; cs = c;
@@ -1128,9 +1128,9 @@ renderer.setAnimationLoop((t) => {
   if (xr && !xrPlaced) { const c = renderer.xr.getCamera(), p = V().setFromMatrixPosition(c.matrixWorld); if (p.y > .3) { xrPlaced = true; const f = V(0, 0, -1).transformDirection(c.matrixWorld); const a = Math.atan2(-f.x, -f.z); station.rotation.y = a; station.position.set(p.x, clamp(p.y - .66, .55, 1.05), p.z).add(V(.12, 0, -.56).applyQuaternion(yawQ(a))); } }
   tick(dt); if (xr) { gKey.value.copy(key.position).normalize().transformDirection(station.matrixWorld).transformDirection(renderer.xr.getCamera().matrixWorldInverse); renderer.render(scene, camera); return; }
   tickCam(dt); overlay(running ? STEPS[step] : null); post.render();
-  if (raw < .5 && !document.hidden) { acc += raw; if (++fr === 50) { const ms = acc / 50 * 1000; if (ms > 27 && post.q > 0 && !post.lock) { post.q--; resize(); } acc = fr = 0; } }   // 跑不動就自動降畫質
+  if (raw < .5 && !document.hidden) { acc += raw; if (++fr === 50) { const ms = acc / 50 * 1000; if (ms > 27 && post.q > 0 && !post.lock) { post.q--; resize(); post.render(); } acc = fr = 0; } }   // 跑不動就自動降畫質
 });
-const VER = '5'; if (/github\.io$/.test(location.hostname)) fetch('version.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : VER).then(v => { v = v.trim(); if (v !== VER && !location.search.includes('v=' + v) && !running) location.replace('?v=' + v); }).catch(() => 0);   // 瀏覽器留著舊版時自動換新
+const VER = '6'; if (/github\.io$/.test(location.hostname)) fetch('version.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : VER).then(v => { v = v.trim(); if (v !== VER && !location.search.includes('v=' + v) && !running) location.replace('?v=' + v); }).catch(() => 0);   // 瀏覽器留著舊版時自動換新
 addEventListener('pointerdown', () => { if (snd.ctx && snd.ctx.state !== 'running') snd.ctx.resume(); }, true);
 document.addEventListener('visibilitychange', () => { if (snd.ctx && !renderer.xr.isPresenting) document.hidden ? snd.ctx.suspend() : snd.ctx.resume(); });
 init(); resize(); $('intro').hidden = false; $('loading').style.opacity = 0; setTimeout(() => $('loading').hidden = true, 700);
